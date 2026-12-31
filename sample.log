@@ -1,0 +1,7 @@
+[2026-12-31 14:00:01] GET /api/health/ 200 12ms
+[2026-12-31 14:00:02] GET /api/v2/questions/ 200 45ms
+[2026-12-31 14:00:03] POST /api/v2/auth/login/ 200 185ms
+[2026-12-31 14:00:04] GET /api/v2/leaderboard/ 200 32ms
+[2026-12-31 14:00:05] POST /api/v2/ai/conversations/1/reply/ 200 640ms
+[2026-12-31 14:00:06] GET /api/v2/questions/999/ 404 9ms
+[2026-12-31 14:00:07] GET /api/v2/questions/ 200 39ms
