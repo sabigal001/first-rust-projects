@@ -138,7 +138,8 @@ fn handle_client(mut stream: TcpStream) {
                 write_http(&mut stream, "200 OK", "application/json", &json);
             }
             Err(err) => {
-                let body = format!("{{\"error\":\"{}\"}}", crate::stats::escape_json(&err.to_string()));
+                let msg = crate::stats::escape_json(&err.to_string());
+                let body = format!("{{\"error\":\"{msg}\"}}");
                 write_http(&mut stream, "400 Bad Request", "application/json", &body);
             }
         }

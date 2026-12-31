@@ -77,7 +77,8 @@ fn run() -> PulseResult<()> {
             }
 
             if let Some(code) = expect_status {
-                if summary.status_counts.get(&code).copied().unwrap_or(0) != summary.total_requests {
+                let matched = summary.status_counts.get(&code).copied().unwrap_or(0);
+                if matched != summary.total_requests {
                     return Err(PulseError::AssertionFailed(format!(
                         "Expected all {} requests to return HTTP {code}",
                         summary.total_requests

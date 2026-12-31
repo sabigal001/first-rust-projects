@@ -32,7 +32,8 @@ pub fn run_matrix(file_path: &str, timeout_ms: u64) -> PulseResult<MatrixSummary
             let worker_tx = tx.clone();
             scope.spawn(move || {
                 let entry = match TargetUrl::parse(url_str) {
-                    Ok(target) => match send_http_request(&target, HttpMethod::Get, &[], None, timeout) {
+                    Ok(target) => {
+                        match send_http_request(&target, HttpMethod::Get, &[], None, timeout) {
                         Ok(probe) => MatrixEntry {
                             url: url_str.clone(),
                             ok: (200..400).contains(&probe.status_code),
@@ -47,7 +48,8 @@ pub fn run_matrix(file_path: &str, timeout_ms: u64) -> PulseResult<MatrixSummary
                             latency_ms: 0.0,
                             error: Some(err.to_string()),
                         },
-                    },
+                        }
+                    }
                     Err(err) => MatrixEntry {
                         url: url_str.clone(),
                         ok: false,

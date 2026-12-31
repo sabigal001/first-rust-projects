@@ -35,8 +35,14 @@ pub fn run_benchmark(cfg: &BenchConfig<'_>) -> BenchSummary {
                 if current >= cfg.total_requests {
                     break;
                 }
-                let outcome = send_http_request(cfg.target, cfg.method, cfg.headers, cfg.body, timeout)
-                    .map_err(|e| e.to_string());
+                let outcome = send_http_request(
+                    cfg.target,
+                    cfg.method,
+                    cfg.headers,
+                    cfg.body,
+                    timeout,
+                )
+                .map_err(|e| e.to_string());
                 let _ = worker_tx.send(outcome);
             });
         }

@@ -272,7 +272,11 @@ impl ReportFormatter for TerminalFormatter {
                 let _ = writeln!(out, "[{tag}] HTTP {code} ({:>6.1}ms)  {}", e.latency_ms, e.url);
             } else {
                 let err = e.error.as_deref().unwrap_or("unreachable");
-                let _ = writeln!(out, "[DOWN] ERROR    ({:>6.1}ms)  {} -> {err}", e.latency_ms, e.url);
+                let _ = writeln!(
+                    out,
+                    "[DOWN] ERROR    ({:>6.1}ms)  {} -> {err}",
+                    e.latency_ms, e.url
+                );
             }
         }
         out
