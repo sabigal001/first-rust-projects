@@ -1,0 +1,16 @@
+# PulseCheck
+
+> HTTPS endpoint latency benchmarker, concurrent load runner, and multi-app health matrix — built with Rust (`ureq` + `rustls`) and Next.js on Vercel.
+
+## Summary
+PulseCheck lets developers benchmark and monitor live HTTPS APIs and web deployments directly from the browser (with a server-side `/api/probe` route that avoids CORS issues) or from the terminal via a pure-Rust CLI (`bench`, `watch`, `matrix`, `logs`, `diff`, `serve`).
+
+## Primary URLs
+- [Live Dashboard](https://pulsecheck.vercel.app/): Concurrent HTTPS benchmarker, latency distribution chart, Raw JSON inspector with Copy button, and one-click Health Matrix.
+- [GitHub Repository](https://github.com/sabigal001/first-rust-projects): Source code for both the Rust CLI (`src/`) and Vercel Web Dashboard (`web/`).
+
+## Key Features
+- Concurrent HTTPS probes with configurable total requests (`1-25`) and parallel workers (`1-10`).
+- Real `min`, `mean`, `p50`, `p95`, `max`, throughput (`req/s`), and status code breakdowns.
+- Multi-endpoint health matrix for monitoring live production apps.
+- Companion Rust CLI with `watch` sparklines, `diff` regression checks, `logs` streaming analyzer, and Terminal/JSON/Markdown/CSV exports.
