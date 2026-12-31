@@ -5,9 +5,11 @@ import {
   Activity,
   ArrowUpRight,
   BarChart3,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   Globe,
   Play,
   RefreshCw,
@@ -57,6 +59,7 @@ export default function PulseCheckDashboard() {
   const [matrixResults, setMatrixResults] = useState<ProbeResult[]>([]);
   const [matrixLoading, setMatrixLoading] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
+  const [copiedJson, setCopiedJson] = useState(false);
   const [error, setError] = useState("");
 
   const runProbe = async (targetUrl = url) => {
@@ -238,19 +241,25 @@ export default function PulseCheckDashboard() {
             </div>
 
             <div className="flex gap-2">
-              <label className="flex items-center gap-1.5 px-3 rounded-xl bg-[#07070a] border border-zinc-800 text-xs text-zinc-400">
-                <span>N</span>
+              <label
+                title="Total number of requests to send (1-25)"
+                className="flex items-center gap-1.5 px-3 rounded-xl bg-[#07070a] border border-zinc-800 text-xs text-zinc-400"
+              >
+                <span>Requests</span>
                 <input
                   type="number"
                   min={1}
                   max={25}
                   value={requests}
                   onChange={(e) => setRequests(Number(e.target.value))}
-                  className="w-12 bg-transparent text-white font-semibold focus:outline-none"
+                  className="w-11 bg-transparent text-white font-semibold focus:outline-none"
                 />
               </label>
-              <label className="flex items-center gap-1.5 px-3 rounded-xl bg-[#07070a] border border-zinc-800 text-xs text-zinc-400">
-                <span>C</span>
+              <label
+                title="How many parallel connections run at the same time (1-10)"
+                className="flex items-center gap-1.5 px-3 rounded-xl bg-[#07070a] border border-zinc-800 text-xs text-zinc-400"
+              >
+                <span>Parallel</span>
                 <input
                   type="number"
                   min={1}
@@ -329,13 +338,37 @@ export default function PulseCheckDashboard() {
               )}
 
               <div>
-                <button
-                  onClick={() => setShowRaw((s) => !s)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
-                >
-                  {showRaw ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  {showRaw ? "Hide Raw JSON" : "Inspect Raw JSON"}
-                </button>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    onClick={() => setShowRaw((s) => !s)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+                  >
+                    {showRaw ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    {showRaw ? "Hide Raw JSON" : "Inspect Raw JSON"}
+                  </button>
+                  {showRaw && (
+                    <button
+                      onClick={() => {
+                        void navigator.clipboard.writeText(JSON.stringify(result, null, 2));
+                        setCopiedJson(true);
+                        setTimeout(() => setCopiedJson(false), 1800);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-900 hover:border-indigo-500 text-xs font-semibold text-zinc-200 transition-colors"
+                    >
+                      {copiedJson ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-emerald-300">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy JSON</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
                 {showRaw && (
                   <pre className="mt-2 rounded-2xl bg-[#07070a] border border-zinc-800 p-4 text-xs text-indigo-300 overflow-x-auto">
                     {JSON.stringify(result, null, 2)}
