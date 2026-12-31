@@ -8,7 +8,9 @@ use pulsecheck::error::{PulseError, PulseResult};
 use pulsecheck::logs::analyze_log_file;
 use pulsecheck::matrix::run_matrix;
 use pulsecheck::serve::run_server;
-use pulsecheck::stats::{JsonFormatter, MarkdownFormatter, ReportFormatter, TerminalFormatter};
+use pulsecheck::stats::{
+    CsvFormatter, JsonFormatter, MarkdownFormatter, ReportFormatter, TerminalFormatter,
+};
 use pulsecheck::watch::run_watch;
 
 const HELP_TEXT: &str = "\
@@ -39,6 +41,7 @@ fn select_formatter(format: OutputFormat) -> &'static dyn ReportFormatter {
         OutputFormat::Terminal => &TerminalFormatter,
         OutputFormat::Json => &JsonFormatter,
         OutputFormat::Markdown => &MarkdownFormatter,
+        OutputFormat::Csv => &CsvFormatter,
     }
 }
 

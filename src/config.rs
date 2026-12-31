@@ -6,6 +6,7 @@ pub enum OutputFormat {
     Terminal,
     Json,
     Markdown,
+    Csv,
 }
 
 /// Supported HTTP methods.
@@ -270,6 +271,8 @@ fn parse_bench_args(args: &[String]) -> PulseResult<Command> {
             }
             "--json" => format = OutputFormat::Json,
             "--md" => format = OutputFormat::Markdown,
+            "--csv" => format = OutputFormat::Csv,
+            "--csv" => format = OutputFormat::Csv,
             flag => {
                 return Err(PulseError::InvalidArgument(format!(
                     "Unknown flag '{flag}' for bench"
@@ -345,6 +348,8 @@ fn parse_matrix_args(args: &[String]) -> PulseResult<Command> {
             "-t" | "--timeout" => timeout_ms = next_val(args, &mut i, "--timeout")?.parse()?,
             "--json" => format = OutputFormat::Json,
             "--md" => format = OutputFormat::Markdown,
+            "--csv" => format = OutputFormat::Csv,
+            "--csv" => format = OutputFormat::Csv,
             flag => {
                 return Err(PulseError::InvalidArgument(format!(
                     "Unknown flag '{flag}' for matrix"
@@ -378,6 +383,8 @@ fn parse_logs_args(args: &[String]) -> PulseResult<Command> {
             "--slow" => slow_ms = next_val(args, &mut i, "--slow")?.parse()?,
             "--json" => format = OutputFormat::Json,
             "--md" => format = OutputFormat::Markdown,
+            "--csv" => format = OutputFormat::Csv,
+            "--csv" => format = OutputFormat::Csv,
             flag => {
                 return Err(PulseError::InvalidArgument(format!(
                     "Unknown flag '{flag}' for logs"
@@ -408,6 +415,8 @@ fn parse_diff_args(args: &[String]) -> PulseResult<Command> {
         match flag.as_str() {
             "--json" => format = OutputFormat::Json,
             "--md" => format = OutputFormat::Markdown,
+            "--csv" => format = OutputFormat::Csv,
+            "--csv" => format = OutputFormat::Csv,
             other => {
                 return Err(PulseError::InvalidArgument(format!(
                     "Unknown flag '{other}' for diff"

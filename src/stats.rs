@@ -474,6 +474,57 @@ impl ReportFormatter for MarkdownFormatter {
     }
 }
 
+pub struct CsvFormatter;
+
+impl ReportFormatter for CsvFormatter {
+    fn format_bench(&self, s: &BenchSummary) -> String {
+        format!(
+            "target,requests,succeeded,failed,rps,min_ms,mean_ms,p50_ms,p95_ms,max_ms\n\"{}\",{},{},{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2}",
+            s.target_url,
+            s.total_requests,
+            s.succeeded,
+            s.failed,
+            s.rps,
+            s.min_ms,
+            s.mean_ms,
+            s.p50_ms,
+            s.p95_ms,
+            s.max_ms
+        )
+    }
+
+    fn format_logs(&self, s: &LogSummary) -> String {
+        format!(
+            "file,total_lines,parsed_entries,slow_threshold_ms,slow_requests\n\"{}\",{},{},{},{}",
+            s.file_path, s.total_lines, s.parsed_entries, s.slow_threshold_ms, s.slow_requests
+        )
+    }
+
+    fn format_matrix(&self, s: &MatrixSummary) -> String {
+        let mut out = String::from("url,ok,status,latency_ms\n");
+        for e in &s.entries {
+            let code = e.status_code.map_or(String::new(), |c| c.to_string());
+            let _ = writeln!(out, "\"{}\",{},{},{:.2}", e.url, e.ok, code, e.latency_ms);
+        }
+        out
+    }
+
+    fn format_diff(&self, d: &DiffSummary) -> String {
+        format!(
+            "metric,baseline,current,delta_pct\np50_ms,{:.2},{:.2},{:+.1}\np95_ms,{:.2},{:.2},{:+.1}\nrps,{:.2},{:.2},{:+.1}",
+            d.base_p50_ms,
+            d.curr_p50_ms,
+            pct_delta(d.base_p50_ms, d.curr_p50_ms),
+            d.base_p95_ms,
+            d.curr_p95_ms,
+            pct_delta(d.base_p95_ms, d.curr_p95_ms),
+            d.base_rps,
+            d.curr_rps,
+            pct_delta(d.base_rps, d.curr_rps)
+        )
+    }
+}
+
 fn pct_delta(base: f64, curr: f64) -> f64 {
     if base.abs() < f64::EPSILON {
         0.0

@@ -142,8 +142,26 @@ It reads one line at a time, counts status codes in a `BTreeMap<u16, usize>` (so
 
 ---
 
-## 9. Built-In Unit Tests & CI
+## 9. Built-In Pure-Rust HTTP Server (`src/serve.rs`)
 
-Every module has `#[cfg(test)] mod tests { ... }` right inside the same file.
+Most web developers use Express, FastAPI, or Django — which sit on top of TCP sockets. In `src/serve.rs`, PulseCheck builds its own HTTP/1.1 server directly on `std::net::TcpListener`:
+
+```rust
+let listener = TcpListener::bind(&addr)?;
+for stream_res in listener.incoming() {
+    if let Ok(stream) = stream_res {
+        thread::spawn(|| handle_client(stream));
+    }
+}
+```
+- Each incoming TCP connection is handed to a fresh OS thread via `thread::spawn`.
+- If the request starts with `/api/bench`, it parses the query string (`?url=...&n=20&c=4`), runs `run_benchmark(...)` concurrently, and writes an `application/json` response.
+- Otherwise it serves `DASHBOARD_HTML` directly from a `const &str` embedded inside the compiled binary (zero external HTML files needed at runtime!).
+
+---
+
+## 10. Built-In Unit Tests, Integration Tests & CI
+
+Every module has `#[cfg(test)] mod tests { ... }` right inside the same file, **and** `tests/integration_test.rs` spins up a real `TcpListener` on `127.0.0.1:0` (OS-assigned ephemeral port) to benchmark a live local socket end-to-end.
 - `#[cfg(test)]` tells the compiler: **strip all test code out of production builds**, and only compile it when running `cargo test`.
-- `.github/workflows/rust.yml` automatically runs `cargo fmt`, `cargo clippy`, `cargo build --release`, and `cargo test` on GitHub every time you push!
+- `.github/workflows/rust.yml` automatically runs `cargo clippy -- -D warnings`, `cargo build --release`, `cargo test`, and `cargo fmt --check` on GitHub every time you push!
