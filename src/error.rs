@@ -3,9 +3,6 @@ use std::io;
 use std::num::ParseIntError;
 
 /// Unified error type for PulseCheck.
-///
-/// Unlike exceptions in Python or JavaScript, Rust forces every fallible
-/// function to declare errors explicitly in its return type via `Result<T, PulseError>`.
 #[derive(Debug)]
 pub enum PulseError {
     InvalidArgument(String),
@@ -13,6 +10,7 @@ pub enum PulseError {
     Io(io::Error),
     ParseNumber(ParseIntError),
     InvalidHttpResponse(String),
+    AssertionFailed(String),
 }
 
 pub type PulseResult<T> = Result<T, PulseError>;
@@ -25,6 +23,7 @@ impl fmt::Display for PulseError {
             Self::Io(err) => write!(f, "I/O error: {err}"),
             Self::ParseNumber(err) => write!(f, "Number parse error: {err}"),
             Self::InvalidHttpResponse(msg) => write!(f, "Invalid HTTP response: {msg}"),
+            Self::AssertionFailed(msg) => write!(f, "Assertion failed: {msg}"),
         }
     }
 }

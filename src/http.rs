@@ -1,8 +1,9 @@
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
-use crate::config::TargetUrl;
+use crate::config::{HttpHeader, HttpMethod, TargetUrl};
 use crate::error::{PulseError, PulseResult};
 
 /// Outcome of a single HTTP probe.
@@ -13,9 +14,15 @@ pub struct ProbeOutcome {
     pub bytes_received: usize,
 }
 
-/// Sends a single HTTP/1.1 GET request over a raw TCP socket and measures
+/// Sends a single HTTP/1.1 request over a raw TCP socket and measures
 /// round-trip latency from connect start to response read completion.
-pub fn send_http_get(target: &TargetUrl, timeout: Duration) -> PulseResult<ProbeOutcome> {
+pub fn send_http_request(
+    target: &TargetUrl,
+    method: HttpMethod,
+    headers: &[HttpHeader],
+    body: Option<&str>,
+    timeout: Duration,
+) -> PulseResult<ProbeOutcome> {
     let start = Instant::now();
     let addr = target
         .socket_addr()
@@ -27,12 +34,34 @@ pub fn send_http_get(target: &TargetUrl, timeout: Duration) -> PulseResult<Probe
     stream.set_read_timeout(Some(timeout))?;
     stream.set_write_timeout(Some(timeout))?;
 
-    let request = format!(
-        "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: pulsecheck/0.1\r\nAccept: */*\r\nConnection: close\r\n\r\n",
-        target.path, target.host
+    let mut raw_req = String::with_capacity(256);
+    let _ = write!(
+        raw_req,
+        "{} {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: pulsecheck/0.2\r\nAccept: */*\r\nConnection: close\r\n",
+        method.as_str(),
+        target.path,
+        target.host
     );
 
-    stream.write_all(request.as_bytes())?;
+    let mut has_content_length = false;
+    for h in headers {
+        if h.name.eq_ignore_ascii_case("content-length") {
+            has_content_length = true;
+        }
+        let _ = write!(raw_req, "{}: {}\r\n", h.name, h.value);
+    }
+
+    if let Some(payload) = body {
+        if !has_content_length {
+            let _ = write!(raw_req, "Content-Length: {}\r\n", payload.len());
+        }
+        raw_req.push_str("\r\n");
+        raw_req.push_str(payload);
+    } else {
+        raw_req.push_str("\r\n");
+    }
+
+    stream.write_all(raw_req.as_bytes())?;
     stream.flush()?;
 
     let mut buffer = Vec::with_capacity(4096);
@@ -48,8 +77,7 @@ pub fn send_http_get(target: &TargetUrl, timeout: Duration) -> PulseResult<Probe
     })
 }
 
-/// Extracts the HTTP status code from raw response bytes without allocating a full String
-/// for the entire body (zero-copy slice inspection on the first line).
+/// Extracts the HTTP status code from raw response bytes.
 pub fn parse_status_code(raw: &[u8]) -> PulseResult<u16> {
     let head = String::from_utf8_lossy(raw);
     let first_line = head
