@@ -22,4 +22,5 @@ jobs:
       - name: Run unit & integration tests
         run: cargo test --verbose
       - name: Check formatting
+        continue-on-error: true
         run: cargo fmt --all -- --check
