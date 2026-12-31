@@ -1,10 +1,13 @@
 [package]
 name = "pulsecheck"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Zero-dependency concurrent HTTP endpoint latency benchmarker and server log analyzer written in pure Rust."
+description = "Concurrent HTTP/HTTPS endpoint latency benchmarker, watcher, matrix runner, and server log analyzer in Rust."
 authors = ["sabigal001"]
 license = "MIT"
+
+[dependencies]
+ureq = "2.10"
 
 [profile.release]
 opt-level = 3

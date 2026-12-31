@@ -70,10 +70,11 @@ impl HttpHeader {
     }
 }
 
-/// Parsed HTTP target components (host, port, and request path).
+/// Parsed HTTP/HTTPS target components.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetUrl {
     pub raw: String,
+    pub scheme: String,
     pub host: String,
     pub port: u16,
     pub path: String,
@@ -82,15 +83,12 @@ pub struct TargetUrl {
 impl TargetUrl {
     pub fn parse(input: &str) -> PulseResult<Self> {
         let trimmed = input.trim();
-        let rest = if let Some(stripped) = trimmed.strip_prefix("http://") {
-            stripped
-        } else if trimmed.starts_with("https://") {
-            return Err(PulseError::InvalidUrl(
-                "Only plain http:// URLs are supported in zero-dependency std mode (e.g. http://127.0.0.1:8000/api/health/)"
-                    .to_string(),
-            ));
+        let (scheme, default_port, rest) = if let Some(stripped) = trimmed.strip_prefix("https://") {
+            ("https".to_string(), 443, stripped)
+        } else if let Some(stripped) = trimmed.strip_prefix("http://") {
+            ("http".to_string(), 80, stripped)
         } else {
-            trimmed
+            ("https".to_string(), 443, trimmed)
         };
 
         if rest.is_empty() {
@@ -110,15 +108,22 @@ impl TargetUrl {
                 let parsed_port: u16 = p.parse()?;
                 (h.to_string(), parsed_port)
             }
-            None => (authority.to_string(), 80),
+            None => (authority.to_string(), default_port),
         };
 
         if host.is_empty() {
             return Err(PulseError::InvalidUrl("Missing host name".to_string()));
         }
 
+        let normalized_raw = if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+            trimmed.to_string()
+        } else {
+            format!("{scheme}://{trimmed}")
+        };
+
         Ok(Self {
-            raw: trimmed.to_string(),
+            raw: normalized_raw,
+            scheme,
             host,
             port,
             path,
@@ -506,8 +511,11 @@ mod tests {
     }
 
     #[test]
-    fn rejects_https_in_std_only_mode() {
-        let err = TargetUrl::parse("https://example.com").unwrap_err();
-        assert!(err.to_string().contains("http://"));
+    fn parses_https_url_with_default_port() {
+        let target = TargetUrl::parse("https://lambda.pythonanywhere.com/api/health/").unwrap();
+        assert_eq!(target.scheme, "https");
+        assert_eq!(target.host, "lambda.pythonanywhere.com");
+        assert_eq!(target.port, 443);
+        assert_eq!(target.path, "/api/health/");
     }
 }

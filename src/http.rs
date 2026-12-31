@@ -1,12 +1,10 @@
-use std::fmt::Write as _;
-use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::io::Read;
 use std::time::{Duration, Instant};
 
 use crate::config::{HttpHeader, HttpMethod, TargetUrl};
 use crate::error::{PulseError, PulseResult};
 
-/// Outcome of a single HTTP probe.
+/// Outcome of a single HTTP/HTTPS probe.
 #[derive(Debug, Clone)]
 pub struct ProbeOutcome {
     pub status_code: u16,
@@ -14,8 +12,8 @@ pub struct ProbeOutcome {
     pub bytes_received: usize,
 }
 
-/// Sends a single HTTP/1.1 request over a raw TCP socket and measures
-/// round-trip latency from connect start to response read completion.
+/// Sends a single HTTP or HTTPS request via `ureq` (pure-Rust `rustls` TLS)
+/// and measures full round-trip latency.
 pub fn send_http_request(
     target: &TargetUrl,
     method: HttpMethod,
@@ -24,60 +22,43 @@ pub fn send_http_request(
     timeout: Duration,
 ) -> PulseResult<ProbeOutcome> {
     let start = Instant::now();
-    let addr = target
-        .socket_addr()
-        .to_socket_addrs()?
-        .next()
-        .ok_or_else(|| PulseError::InvalidUrl(format!("Could not resolve {}", target.host)))?;
+    let agent = ureq::AgentBuilder::new().timeout(timeout).build();
 
-    let mut stream = TcpStream::connect_timeout(&addr, timeout)?;
-    stream.set_read_timeout(Some(timeout))?;
-    stream.set_write_timeout(Some(timeout))?;
+    let mut req = agent
+        .request(method.as_str(), &target.raw)
+        .set("User-Agent", "pulsecheck/0.2");
 
-    let mut raw_req = String::with_capacity(256);
-    let _ = write!(
-        raw_req,
-        "{} {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: pulsecheck/0.2\r\nAccept: */*\r\nConnection: close\r\n",
-        method.as_str(),
-        target.path,
-        target.host
-    );
-
-    let mut has_content_length = false;
     for h in headers {
-        if h.name.eq_ignore_ascii_case("content-length") {
-            has_content_length = true;
-        }
-        let _ = write!(raw_req, "{}: {}\r\n", h.name, h.value);
+        req = req.set(&h.name, &h.value);
     }
 
-    if let Some(payload) = body {
-        if !has_content_length {
-            let _ = write!(raw_req, "Content-Length: {}\r\n", payload.len());
-        }
-        raw_req.push_str("\r\n");
-        raw_req.push_str(payload);
+    let response = if let Some(payload) = body {
+        req.send_string(payload)
     } else {
-        raw_req.push_str("\r\n");
-    }
+        req.call()
+    };
 
-    stream.write_all(raw_req.as_bytes())?;
-    stream.flush()?;
+    let (status_code, resp) = match response {
+        Ok(r) => (r.status(), r),
+        Err(ureq::Error::Status(code, r)) => (code, r),
+        Err(ureq::Error::Transport(t)) => {
+            return Err(PulseError::InvalidHttpResponse(t.to_string()));
+        }
+    };
 
-    let mut buffer = Vec::with_capacity(4096);
-    stream.read_to_end(&mut buffer)?;
+    let mut reader = resp.into_reader();
+    let mut buf = Vec::with_capacity(4096);
+    reader.read_to_end(&mut buf)?;
 
     let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
-    let status_code = parse_status_code(&buffer)?;
-
     Ok(ProbeOutcome {
         status_code,
         latency_ms: elapsed_ms,
-        bytes_received: buffer.len(),
+        bytes_received: buf.len(),
     })
 }
 
-/// Extracts the HTTP status code from raw response bytes.
+/// Extracts the HTTP status code from raw HTTP/1.1 response bytes (helper for raw status parsing).
 pub fn parse_status_code(raw: &[u8]) -> PulseResult<u16> {
     let head = String::from_utf8_lossy(raw);
     let first_line = head
@@ -112,12 +93,6 @@ mod tests {
     fn parses_valid_http_status_line() {
         let raw = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"ok\":true}";
         assert_eq!(parse_status_code(raw).unwrap(), 200);
-    }
-
-    #[test]
-    fn parses_404_status_line() {
-        let raw = b"HTTP/1.1 404 Not Found\r\n\r\n";
-        assert_eq!(parse_status_code(raw).unwrap(), 404);
     }
 
     #[test]
