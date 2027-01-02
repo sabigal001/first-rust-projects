@@ -36,7 +36,6 @@ export function SpeedTestPanel({ autoStart = false }: { autoStart?: boolean }) {
   const [showDetails, setShowDetails] = useState(false);
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  const [progress, setProgress] = useState(0);
 
   const measurePing = async (): Promise<{ avg: number; jitter: number }> => {
     const samples: number[] = [];
@@ -60,12 +59,10 @@ export function SpeedTestPanel({ autoStart = false }: { autoStart?: boolean }) {
     setErrorMsg("");
     setResult(null);
     setLiveMbps(0);
-    setProgress(5);
     setPhase("ping");
 
     try {
       const ping = await measurePing();
-      setProgress(18);
 
       // Download phase (streamed chunks for real-time Fast.com number updates)
       setPhase("download");
@@ -105,8 +102,6 @@ export function SpeedTestPanel({ autoStart = false }: { autoStart?: boolean }) {
           cache: "no-store",
         });
         loadedPingSamples.push(performance.now() - lp0);
-
-        setProgress(22 + Math.round(((i + 1) / DL_SIZES.length) * 48));
       }
 
       const dlElapsedSec = Math.max((performance.now() - dlStart) / 1000, 0.05);
@@ -117,7 +112,6 @@ export function SpeedTestPanel({ autoStart = false }: { autoStart?: boolean }) {
 
       // Upload phase
       setPhase("upload");
-      setProgress(75);
       const payload = new Uint8Array(UL_SIZE);
       const ulStart = performance.now();
       const ulRes = await fetch(`https://speed.cloudflare.com/__up?t=${Date.now()}`, {
@@ -130,7 +124,6 @@ export function SpeedTestPanel({ autoStart = false }: { autoStart?: boolean }) {
       const uploadMbps = Number(((UL_SIZE * 8) / ulElapsedSec / 1_000_000).toFixed(1));
 
       setLiveMbps(downloadMbps);
-      setProgress(100);
       setResult({
         downloadMbps,
         uploadMbps,
@@ -238,16 +231,6 @@ export function SpeedTestPanel({ autoStart = false }: { autoStart?: boolean }) {
           <span className="text-xl sm:text-2xl font-medium text-[#8A8F98]">Mbps</span>
         </div>
 
-        {/* Progress Bar */}
-        <div className="w-full max-w-md h-1.5 rounded-full bg-[#101014] overflow-hidden border border-[#2C2C3A]">
-          <div
-            className={`h-full transition-all duration-300 ${
-              phase === "done" ? "bg-[#3DD68C]" : "bg-[#5E6AD2]"
-            }`}
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-
         {speedTier && (
           <span className={`px-3 py-1 rounded-full text-xs font-medium border ${speedTier.color}`}>
             {speedTier.label}
@@ -271,72 +254,78 @@ export function SpeedTestPanel({ autoStart = false }: { autoStart?: boolean }) {
         )}
       </div>
 
-      {/* Expandable Fast.com "Show more info" Details */}
-      {result && (
-        <div className="border-t border-[#2C2C3A] pt-5 space-y-4">
-          <div className="flex justify-center">
-            <button
-              onClick={() => setShowDetails((s) => !s)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8A8F98] hover:text-[#F1F1F4] transition-colors"
-            >
-              {showDetails ? "Hide details" : "Show more info"}
-              {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
+      {/* Priority Metrics: Always visible above the fold */}
+      <div className="border-t border-[#2C2C3A] pt-5 space-y-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-lg border border-[#2C2C3A] bg-[#101014] p-4">
+            <p className="text-[11px] text-[#8A8F98] flex items-center gap-1.5">
+              <ArrowDown className="w-3.5 h-3.5 text-[#3DD68C]" />
+              Download
+            </p>
+            <p className="font-mono font-bold text-lg text-[#F1F1F4] mt-1">
+              {result ? result.downloadMbps : phase === "download" ? liveMbps.toFixed(1) : "—"}{" "}
+              <span className="text-xs font-normal text-[#8A8F98]">Mbps</span>
+            </p>
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-lg border border-[#2C2C3A] bg-[#101014] p-4">
-              <p className="text-[11px] text-[#8A8F98] flex items-center gap-1.5">
-                <ArrowDown className="w-3.5 h-3.5 text-[#3DD68C]" />
-                Download
-              </p>
-              <p className="font-mono font-bold text-lg text-[#F1F1F4] mt-1">
-                {result.downloadMbps} <span className="text-xs font-normal text-[#8A8F98]">Mbps</span>
-              </p>
-            </div>
-            <div className="rounded-lg border border-[#2C2C3A] bg-[#101014] p-4">
-              <p className="text-[11px] text-[#8A8F98] flex items-center gap-1.5">
-                <ArrowUp className="w-3.5 h-3.5 text-[#6E79D6]" />
-                Upload
-              </p>
-              <p className="font-mono font-bold text-lg text-[#F1F1F4] mt-1">
-                {result.uploadMbps} <span className="text-xs font-normal text-[#8A8F98]">Mbps</span>
-              </p>
-            </div>
-            <div className="rounded-lg border border-[#2C2C3A] bg-[#101014] p-4">
-              <p className="text-[11px] text-[#8A8F98]">Ping (Unloaded)</p>
-              <p className="font-mono font-bold text-lg text-[#F1F1F4] mt-1">
-                {result.unloadedPingMs} <span className="text-xs font-normal text-[#8A8F98]">ms</span>
-              </p>
-            </div>
-            <div className="rounded-lg border border-[#2C2C3A] bg-[#101014] p-4">
-              <p className="text-[11px] text-[#8A8F98]">Ping (Loaded)</p>
-              <p className="font-mono font-bold text-lg text-[#F1F1F4] mt-1">
-                {result.loadedPingMs} <span className="text-xs font-normal text-[#8A8F98]">ms</span>
-              </p>
-            </div>
+          <div className="rounded-lg border border-[#2C2C3A] bg-[#101014] p-4">
+            <p className="text-[11px] text-[#8A8F98] flex items-center gap-1.5">
+              <ArrowUp className="w-3.5 h-3.5 text-[#6E79D6]" />
+              Upload
+            </p>
+            <p className="font-mono font-bold text-lg text-[#F1F1F4] mt-1">
+              {result ? result.uploadMbps : "—"}{" "}
+              <span className="text-xs font-normal text-[#8A8F98]">Mbps</span>
+            </p>
           </div>
-
-          {showDetails && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="rounded-lg border border-[#2C2C3A] bg-[#1F1F2E] px-4 py-3 flex justify-between">
-                <span className="text-[#8A8F98]">Jitter</span>
-                <span className="font-mono text-[#F1F1F4]">{result.jitterMs} ms</span>
-              </div>
-              <div className="rounded-lg border border-[#2C2C3A] bg-[#1F1F2E] px-4 py-3 flex justify-between">
-                <span className="text-[#8A8F98]">Data Transferred</span>
-                <span className="font-mono text-[#F1F1F4]">
-                  {((result.bytesDownloaded + result.bytesUploaded) / 1_000_000).toFixed(1)} MB
-                </span>
-              </div>
-              <div className="rounded-lg border border-[#2C2C3A] bg-[#1F1F2E] px-4 py-3 flex justify-between">
-                <span className="text-[#8A8F98]">Measured At</span>
-                <span className="font-mono text-[#F1F1F4]">{result.testedAt}</span>
-              </div>
-            </div>
-          )}
+          <div className="rounded-lg border border-[#2C2C3A] bg-[#101014] p-4">
+            <p className="text-[11px] text-[#8A8F98]">Ping (Unloaded)</p>
+            <p className="font-mono font-bold text-lg text-[#F1F1F4] mt-1">
+              {result ? result.unloadedPingMs : "—"}{" "}
+              <span className="text-xs font-normal text-[#8A8F98]">ms</span>
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#2C2C3A] bg-[#101014] p-4">
+            <p className="text-[11px] text-[#8A8F98]">Ping (Loaded)</p>
+            <p className="font-mono font-bold text-lg text-[#F1F1F4] mt-1">
+              {result ? result.loadedPingMs : "—"}{" "}
+              <span className="text-xs font-normal text-[#8A8F98]">ms</span>
+            </p>
+          </div>
         </div>
-      )}
+
+        {result && (
+          <>
+            <div className="flex justify-center">
+              <button
+                onClick={() => setShowDetails((s) => !s)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8A8F98] hover:text-[#F1F1F4] transition-colors"
+              >
+                {showDetails ? "Hide details" : "Show more info"}
+                {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            {showDetails && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-lg border border-[#2C2C3A] bg-[#1F1F2E] px-4 py-3 flex justify-between">
+                  <span className="text-[#8A8F98]">Jitter</span>
+                  <span className="font-mono text-[#F1F1F4]">{result.jitterMs} ms</span>
+                </div>
+                <div className="rounded-lg border border-[#2C2C3A] bg-[#1F1F2E] px-4 py-3 flex justify-between">
+                  <span className="text-[#8A8F98]">Data Transferred</span>
+                  <span className="font-mono text-[#F1F1F4]">
+                    {((result.bytesDownloaded + result.bytesUploaded) / 1_000_000).toFixed(1)} MB
+                  </span>
+                </div>
+                <div className="rounded-lg border border-[#2C2C3A] bg-[#1F1F2E] px-4 py-3 flex justify-between">
+                  <span className="text-[#8A8F98]">Measured At</span>
+                  <span className="font-mono text-[#F1F1F4]">{result.testedAt}</span>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

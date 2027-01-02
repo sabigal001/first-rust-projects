@@ -60,6 +60,7 @@ export default function PulseCheckDashboard() {
   const [profile, setProfile] = useState<PulseProfile | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [tab, setTab] = useState<TabKey>("speed");
+  const [autoStartSpeed, setAutoStartSpeed] = useState(false);
 
   const [url, setUrl] = useState("https://lambda.pythonanywhere.com/api/health/");
   const [method, setMethod] = useState<"GET" | "HEAD">("GET");
@@ -83,8 +84,12 @@ export default function PulseCheckDashboard() {
     setHydrated(true);
   }, []);
 
-  const handleEnter = (next: PulseProfile) => {
+  const handleEnter = (next: PulseProfile, startSpeed = false) => {
     setProfile(next);
+    if (startSpeed) {
+      setTab("speed");
+      setAutoStartSpeed(true);
+    }
     try {
       localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
     } catch {
@@ -240,7 +245,7 @@ export default function PulseCheckDashboard() {
         </div>
 
         {/* TAB 1: Fast.com-style Speed Test */}
-        {tab === "speed" && <SpeedTestPanel />}
+        {tab === "speed" && <SpeedTestPanel autoStart={autoStartSpeed} />}
 
         {/* TAB 2: HTTPS API Probe & Load Tester */}
         {tab === "probe" && (
